@@ -11,8 +11,7 @@ import pyparsing
 from pyparsing import (Forward, Group, Keyword, Literal, Optional,
                        ParserElement, ParseSyntaxException, QuotedString,
                        Regex, SkipTo, StringEnd, Suppress, TokenConverter,
-                       Word, ZeroOrMore, alphanums, alphas8bit, col, lineno,
-                       replace_with)
+                       Word, ZeroOrMore, col, lineno, replace_with)
 
 from pyhocon.period_parser import get_period_expr
 
@@ -349,8 +348,10 @@ class ConfigParser(object):
             true_expr = Keyword("true", caseless=True).set_parse_action(replace_with(True))
             false_expr = Keyword("false", caseless=True).set_parse_action(replace_with(False))
             null_expr = Keyword("null", caseless=True).set_parse_action(replace_with(NoneValue()))
+            # Exclude HOCON reserved characters while preserving internal spaces and slashes in keys.
+            unquoted_key = Regex(r'(?:[^\s$"{}\[\]:=,+#`^?!@*&\\]| )+')
             key = QuotedString('"""', esc_char='\\', unquote_results=False) | \
-                QuotedString('"', esc_char='\\', unquote_results=False) | Word(alphanums + alphas8bit + '._- /')
+                QuotedString('"', esc_char='\\', unquote_results=False) | unquoted_key
 
             eol = Word('\n\r').suppress()
             eol_comma = Word('\n\r,').suppress()
