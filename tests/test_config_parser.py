@@ -2504,6 +2504,39 @@ test2 = test
         }
         assert config.get_int('int_from_env') == 5
 
+    def test_percent_in_unquoted_key_path(self):
+        config = ConfigFactory.parse_string('%prod.application.mode=prod\nmode=${%prod.application.mode}')
+        assert config.get_string('%prod.application.mode') == 'prod'
+        assert config['mode'] == 'prod'
+
+    @pytest.mark.parametrize('key', ['ключ', '比赛', 'cafe\u0301', '🌍'])
+    def test_unquoted_unicode_key(self, key):
+        config = ConfigFactory.parse_string(key + ' = 1')
+        assert config == {key: 1}
+
+    def test_unquoted_key_with_comments(self):
+        config = ConfigFactory.parse_string('// ignored=5\na/b c # ignored=6\n: 3')
+        assert config == {'a/b c': 3}
+
+    @pytest.mark.parametrize('compact', [True, False])
+    def test_double_slash_key_round_trip(self, compact):
+        config = ConfigFactory.parse_string('"a//b" = 2')
+        rendered = HOCONConverter.to_hocon(config, compact=compact)
+        assert ConfigFactory.parse_string(rendered) == {'a//b': 2}
+
+    def test_unquoted_unicode_key_in_substitution(self):
+        config = ConfigFactory.parse_string('比赛 { ключ: 3 }\ncopy = ${比赛.ключ}')
+        assert config['copy'] == 3
+
+    def test_unquoted_key_with_append_operator(self):
+        config = ConfigFactory.parse_string('items%=[1]\nitems%+=[2]')
+        assert config == {'items%': [1, 2]}
+
+    @pytest.mark.parametrize('char', list('+$"[]`^?!@*&\\'))
+    def test_forbidden_characters_in_unquoted_key(self, char):
+        with pytest.raises(ParseBaseException):
+            ConfigFactory.parse_string('a' + char + 'b=1')
+
     def test_unicode_dict_key(self):
         input_string = u"""
 www.sample.com {
