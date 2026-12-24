@@ -1,0 +1,52 @@
+name: HOCON conformance
+
+# Scores the parser on https://github.com/lejmr/zig-hocon/tree/main/conformance
+# and puts the score on the branch hocon-badge, where the README's badge reads
+# it. It only measures: a failing case does not fail the job.
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    outputs:
+      badge: ${{ steps.badge.outputs.json }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - uses: lejmr/zig-hocon/conformance@f995d77eec54938758f6ca2b82382466864993ed # conformance-v0.9.0
+        with:
+          command: python3 -m pyhocon.tool -i
+          implementation: pyhocon
+          mode: both
+          min-percent: 0
+          badge: hocon.json
+          badge-label: HOCON suite {version}
+      - id: badge
+        run: echo "json=$(cat hocon.json)" >> "$GITHUB_OUTPUT"
+
+  badge:
+    if: github.event_name == 'push'
+    needs: conformance
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # one commit, replaced every time: the branch holds this file and no history
+      - run: |
+          git init -q -b hocon-badge
+          printf '%s\n' "$BADGE" > hocon.json
+          git add hocon.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'HOCON conformance badge'
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" hocon-badge
+        env:
+          BADGE: ${{ needs.conformance.outputs.badge }}
+          TOKEN: ${{ github.token }}
