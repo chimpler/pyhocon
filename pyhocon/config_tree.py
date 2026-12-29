@@ -50,7 +50,7 @@ class ConfigTree(OrderedDict):
                 if isinstance(value, ConfigValues):
                     value.parent = a
                     value.key = key
-                    if key in a:
+                    if key in a and a[key] is not value:
                         value.overridden_value = a[key]
                 a[key] = value
                 if a.root:
