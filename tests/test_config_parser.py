@@ -2695,6 +2695,68 @@ www.example-ö.com {
         config = ConfigFactory.parse_string("\"\"\"foo\"\"\": \"\"\"bar\"\"\"")
         assert config['foo'] == 'bar'
 
+    def test_override_object_with_substitution_does_not_hang(self):
+        with pytest.raises(ConfigSubstitutionException):
+            ConfigFactory.parse_string(
+                """
+                a = { x = ${missing} }
+                a = ${r}
+                r = { y = 1 }
+                """
+            )
+
+        config = ConfigFactory.parse_string(
+            """
+            a = { x = ${b} }
+            a = ${r}
+            b = 1
+            r = { y = 2 }
+            """
+        )
+        assert config['a'] == {'x': 1, 'y': 2}
+        assert config['r'] == {'y': 2}
+
+        config_opt = ConfigFactory.parse_string(
+            """
+            a = { x = ${?missing} }
+            a = ${r}
+            r = { y = 1 }
+            """
+        )
+        assert config_opt['a'] == {'y': 1}
+        assert config_opt['r'] == {'y': 1}
+
+        config_nested = ConfigFactory.parse_string(
+            """
+            a = { inner = { x = ${b} } }
+            a = ${r}
+            b = 3
+            r = { y = 4 }
+            """
+        )
+        assert config_nested['a'] == {'inner': {'x': 3}, 'y': 4}
+
+        config_fallback = ConfigFactory.parse_string(
+            """
+            a = { x = 1 }
+            a = { x = ${?missing} }
+            a = ${r}
+            r = { y = 2 }
+            """
+        )
+        assert config_fallback['a'] == {'x': 1, 'y': 2}
+
+        config_chain = ConfigFactory.parse_string(
+            """
+            a = { x = ${b} }
+            a = ${r}
+            a = { z = 3 }
+            b = 1
+            r = { y = 2 }
+            """
+        )
+        assert config_chain['a'] == {'x': 1, 'y': 2, 'z': 3}
+
 
 try:
     from dateutil.relativedelta import relativedelta
