@@ -1,0 +1,58 @@
+name: HOCON conformance
+
+# Runs the parser on https://github.com/lejmr/zig-hocon/tree/main/conformance
+# and fails when it passes fewer cases than today. The job summary has the score,
+# section by section, and every failing case.
+# On a push the spec score goes to the branch hocon-badge, where the README's
+# badge reads it.
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    outputs:
+      badge: ${{ steps.badge.outputs.json }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - uses: lejmr/zig-hocon/conformance@0de8eff008c2250fe807a141b3f9ac04cb46f777 # conformance-v0.11.0
+        with:
+          command: python3 -m pyhocon.tool -i
+          implementation: pyhocon
+          version: ${{ github.sha }}
+          mode: both # two runs: against the spec, which decides, and against lightbend/config
+          java-version: 1.4.10 # the lightbend/config release the second run compares with; only shown
+          min-percent: 64.9 # 383 of 589 pass; raise it as cases get fixed
+          badge: hocon.json # and hocon.spec.json, the spec alone
+          badge-label: HOCON suite {version}
+      - id: badge
+        if: ${{ !cancelled() }} # a score that fell is a badge too
+        run: echo "json=$(cat hocon.spec.json)" >> "$GITHUB_OUTPUT"
+
+  # The only job that can write, and it runs neither the parser nor the suite.
+  badge:
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.conformance.outputs.badge != '' }}
+    needs: conformance
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # one commit, replaced every time: the branch holds this file and no history
+      - run: |
+          git init -q -b hocon-badge
+          printf '%s\n' "$BADGE" > hocon.json
+          git add hocon.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'HOCON conformance badge'
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" hocon-badge
+        env:
+          BADGE: ${{ needs.conformance.outputs.badge }}
+          TOKEN: ${{ github.token }}

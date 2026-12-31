@@ -4,6 +4,7 @@ pyhocon
 [![pypi](http://img.shields.io/pypi/v/pyhocon.png)](https://pypi.python.org/pypi/pyhocon)
 [![Supported Python Versions](https://img.shields.io/pypi/pyversions/Pyhocon.svg)](https://pypi.python.org/pypi/pyhocon/)
 [![Build Status](https://app.travis-ci.com/chimpler/pyhocon.svg?branch=master)](https://app.travis-ci.com/chimpler/pyhocon)
+[![HOCON conformance](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/chimpler/pyhocon/hocon-badge/hocon.json)](https://github.com/chimpler/pyhocon/actions/workflows/hocon-conformance.yml)
 [![Downloads](https://img.shields.io/pypi/dm/pyhocon.svg)](https://pypistats.org/packages/pyhocon)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/23504feba7974e429c6641c660b7959b)](https://www.codacy.com/gh/chimpler/pyhocon/dashboard?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=chimpler/pyhocon&amp;utm_campaign=Badge_Grade)
 [![License](https://img.shields.io/pypi/l/Pyhocon.svg)](https://pypi.python.org/pypi/pyhocon/)
