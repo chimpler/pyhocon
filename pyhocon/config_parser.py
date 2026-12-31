@@ -225,6 +225,10 @@ class ConfigParser(object):
             # remove the first and last 3 "
             return tokens[0][3: -3]
 
+        def record_append_location(loc, tokens):
+            # ConfigTreeParser.postParse receives the end of the whole tree.
+            tokens['append_loc'] = loc
+
         def convert_number(tokens):
             n = tokens[0]
             try:
@@ -406,9 +410,10 @@ class ConfigParser(object):
             list_expr << Suppress('[') - ListParser(list_entry - ZeroOrMore(eol_comma - list_entry)) - Suppress(']')
 
             # special case when we have a value assignment where the string can potentially be the remainder of the line
+            append_expr = Literal('+=').set_parse_action(record_append_location)
             assign_expr << Group(
                 key - ZeroOrMore(comment_no_comma_eol) - (
-                    dict_expr | (Literal('=') | Literal(':') | Literal('+=')) - ZeroOrMore(
+                    dict_expr | (Literal('=') | Literal(':') | append_expr) - ZeroOrMore(
                         comment_no_comma_eol) - ConcatenatedValueParser(multi_value_expr))
             )
 
@@ -784,11 +789,12 @@ class ConfigTreeParser(TokenConverter):
                     config_tree.put(key, '')
                 else:
                     value = values[0]
-                    if isinstance(value, list) and operator == "+=":
-                        value = ConfigValues([ConfigSubstitution(key, True, '', False, loc), value], False, loc)
-                        config_tree.put(key, value, False)
-                    elif isinstance(value, str) and operator == "+=":
-                        value = ConfigValues([ConfigSubstitution(key, True, '', True, loc), ' ' + value], True, loc)
+                    if operator == "+=" and isinstance(value, (list, str)):
+                        append_loc = tokens['append_loc']
+                        substitution = ConfigSubstitution(key, True, '', instring, append_loc)
+                        if isinstance(value, str):
+                            value = ' ' + value
+                        value = ConfigValues([substitution, value], instring, append_loc)
                         config_tree.put(key, value, False)
                     elif isinstance(value, list):
                         config_tree.put(key, value, False)

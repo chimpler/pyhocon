@@ -923,6 +923,24 @@ class TestConfigParser(object):
         )
         assert config.get("x") == "abc def"
 
+    @pytest.mark.parametrize('source', [
+        'foo: {bar: []}\nfoo.bar += []',
+        'foo: {bar: ""}\nfoo.bar += text\nother = 1',
+    ])
+    def test_unresolved_append_reports_operator_location(self, source):
+        with pytest.raises(ConfigSubstitutionException) as exc:
+            ConfigFactory.parse_string(source)
+        assert '${foo.bar}: (line: 2, col: 9)' in str(exc.value)
+
+    @pytest.mark.parametrize('source', [
+        'x = []\n  x += text\nother = 1',
+        'x = text\n  x += [\n    1\n  ]',
+    ])
+    def test_wrong_type_append_reports_operator_location(self, source):
+        with pytest.raises(ConfigWrongTypeException) as exc:
+            ConfigFactory.parse_string(source)
+        assert '(line: 2, col: 5)' in str(exc.value)
+
     def test_self_append_non_existent_string(self):
         """
         Should be equivalent to x = ${?x} def
