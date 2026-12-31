@@ -1,8 +1,10 @@
 name: HOCON conformance
 
-# Scores the parser on https://github.com/lejmr/zig-hocon/tree/main/conformance
-# and puts the score on the branch hocon-badge, where the README's badge reads
-# it. It only measures: a failing case does not fail the job.
+# Runs the parser on https://github.com/lejmr/zig-hocon/tree/main/conformance
+# and fails when it passes fewer cases than today. The job summary has the score,
+# section by section, and every failing case.
+# On a push the spec score goes to the branch hocon-badge, where the README's
+# badge reads it.
 on:
   push:
     branches: [master]
@@ -22,19 +24,23 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install .
-      - uses: lejmr/zig-hocon/conformance@f995d77eec54938758f6ca2b82382466864993ed # conformance-v0.9.0
+      - uses: lejmr/zig-hocon/conformance@0de8eff008c2250fe807a141b3f9ac04cb46f777 # conformance-v0.11.0
         with:
           command: python3 -m pyhocon.tool -i
           implementation: pyhocon
-          mode: both
-          min-percent: 0
-          badge: hocon.json
+          version: ${{ github.sha }}
+          mode: both # two runs: against the spec, which decides, and against lightbend/config
+          java-version: 1.4.10 # the lightbend/config release the second run compares with; only shown
+          min-percent: 64.9 # 383 of 589 pass; raise it as cases get fixed
+          badge: hocon.json # and hocon.spec.json, the spec alone
           badge-label: HOCON suite {version}
       - id: badge
-        run: echo "json=$(cat hocon.json)" >> "$GITHUB_OUTPUT"
+        if: ${{ !cancelled() }} # a score that fell is a badge too
+        run: echo "json=$(cat hocon.spec.json)" >> "$GITHUB_OUTPUT"
 
+  # The only job that can write, and it runs neither the parser nor the suite.
   badge:
-    if: github.event_name == 'push'
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.conformance.outputs.badge != '' }}
     needs: conformance
     runs-on: ubuntu-latest
     permissions:
